@@ -127,6 +127,67 @@
       </div>
     </div>
 
+    <!-- Orders Section -->
+    <div class="orders-section"
+      style="margin-bottom: 3rem; background: white; padding: 1.5rem; border-radius: 8px; border: 1px solid var(--color-border);">
+      <div class="section-header"
+        style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+        <h2>{{ lang() === 'ar' ? 'طلبات المتجر' : 'Shop Orders' }}</h2>
+        <div class="order-tabs" style="display: flex; gap: 1rem;">
+          <button [class.active-tab]="orderingTab() === 'active'" (click)="setOrderingTab('active')"
+            style="background:none; border:none; cursor:pointer;"
+            [style.fontWeight]="orderingTab() === 'active' ? 'bold' : 'normal'">
+            {{ lang() === 'ar' ? 'الجديدة / الحالية' : 'Active / Pending' }}
+          </button>
+          <button [class.active-tab]="orderingTab() === 'history'" (click)="setOrderingTab('history')"
+            style="background:none; border:none; cursor:pointer;"
+            [style.fontWeight]="orderingTab() === 'history' ? 'bold' : 'normal'">
+            {{ lang() === 'ar' ? 'السجل' : 'History' }}
+          </button>
+        </div>
+      </div>
+
+      <div class="orders-list">
+        <div *ngIf="displayedOrders().length === 0" style="text-align: center; padding: 2rem; color: #888;">
+          {{ lang() === 'ar' ? 'لا توجد طلبات' : 'No orders found' }}
+        </div>
+
+        <div class="order-item" *ngFor="let order of displayedOrders()"
+          style="border: 1px solid #eee; padding: 1rem; margin-bottom: 1rem; border-radius: 6px;">
+          <div style="display: flex; justify-content: space-between; margin-bottom: 0.5rem;">
+            <strong>Date: {{ order.createdAt | date:'short' }}</strong>
+            <span [class]="'badge ' + order.status.toLowerCase()" style="font-weight: 500;">{{ order.status }}</span>
+          </div>
+          <div *ngFor="let item of order.items">
+            {{ item.quantity }}x {{ item.productName }} - {{ item.subtotal | currency:'EGP':'symbol':'1.0-2' }}
+          </div>
+          <div style="text-align: right; font-weight: bold; margin-top: 0.5rem;">Total: {{ order.grandTotal |
+            currency:'EGP':'symbol':'1.0-2' }}</div>
+
+          <!-- Seller Actions -->
+          <div class="actions" style="margin-top: 1rem; text-align: right;">
+            <!-- SellerPending: Propose execution days -->
+            <button *ngIf="order.status === 'SellerPending'" (click)="openProposeModal(order)" class="btn-primary"
+              style="padding: 0.5rem 1rem;">
+              {{ lang() === 'ar' ? 'اقتراح مدة التنفيذ' : 'Propose Timeline' }}
+            </button>
+
+            <!-- BuyerPending: Waiting message -->
+            <span *ngIf="order.status === 'BuyerPending'" style="color: orange;">
+              {{ lang() === 'ar' ? 'بانتظار موافقة المشتري' : 'Waiting for Buyer Approval' }}
+            </span>
+
+            <!-- InProgress: Mark Ready -->
+            <button *ngIf="order.status === 'InProgress'" (click)="markReady(order)" class="btn-success"
+              style="padding: 0.5rem 1rem; background: green; color: white;">
+              {{ lang() === 'ar' ? 'جاهز للتسليم' : 'Mark Ready for Delivery' }}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+
     <!-- Products Section -->
     <div class="products-section">
       <div class="section-header">
@@ -157,18 +218,10 @@
 
       <!-- Products Grid -->
       <div class="products-grid" *ngIf="displayedProducts().length > 0">
-        <div class="product-card" *ngFor="let product of displayedProducts()">
-          <div class="product-image">
-            <img [src]="product.images?.[0]?.url || product.imageUrl || 'assets/placeholder.png'" [alt]="product.title || product.name">
-            <span class="product-status" [ngClass]="(product.approvalStatus || product.status || 'active').toLowerCase()">
-              {{ product.approvalStatus || product.status || 'Active' }}
-            </span>
-          </div>
-          <div class="product-info">
-            <h3>{{ product.title || product.name || 'Untitled' }}</h3>
-            <p class="product-price">{{ product.price | currency:'USD' }}</p>
-          </div>
-        </div>
+        <app-product-card *ngFor="let product of displayedProducts()" [product]="product" mode="seller"
+          (edit)="onEditProduct($event)" (delete)="onDeleteProduct($event)"
+          (toggleStatus)="canToggleProduct($event) ? toggleProductStatus($event) : null">
+        </app-product-card>
       </div>
 
       <!-- Empty Products -->
@@ -197,14 +250,13 @@
         </div>
         <div class="form-group">
           <label>{{ 'common.description' | t }}</label>
-          <textarea [ngModel]="editForm().description" (ngModelChange)="setEditField('description', $event)" rows="4"></textarea>
+          <textarea [ngModel]="editForm().description" (ngModelChange)="setEditField('description', $event)"
+            rows="4"></textarea>
         </div>
         <div class="form-group">
           <label>{{ 'shop.shopImage' | t }}</label>
           <input type="file" accept="image/*" (change)="onEditFileChange($event)">
-          <div class="image-preview" *ngIf="editForm().imageUrl && editForm().imageUrl.length > 0">
-            <img [src]="editForm().imageUrl" alt="Preview">
-          </div>
+          <!-- image preview removed: keep file input only -->
         </div>
       </div>
       <div class="modal-footer">
@@ -225,35 +277,38 @@
         <div class="form-row">
           <div class="form-group">
             <label>{{ 'product.productTitle' | t }} *</label>
-            <input type="text" [ngModel]="addProductForm().title" (ngModelChange)="setAddProductField('title', $event)" [placeholder]="i18n.t('product.enterTitle')">
+            <input type="text" [ngModel]="addProductForm().title" (ngModelChange)="setAddProductField('title', $event)"
+              [placeholder]="i18n.t('product.enterTitle')">
           </div>
           <div class="form-group">
             <label>{{ 'common.price' | t }} *</label>
-            <input type="number" [ngModel]="addProductForm().price" (ngModelChange)="setAddProductField('price', $event)" placeholder="0.00">
+            <input type="number" [ngModel]="addProductForm().price"
+              (ngModelChange)="setAddProductField('price', $event)" placeholder="0.00">
           </div>
         </div>
         <div class="form-row">
           <div class="form-group">
             <label>{{ 'product.category' | t }} *</label>
-            <select [ngModel]="addProductForm().categoryId" (ngModelChange)="setAddProductField('categoryId', $event); onCategoryChange($event)">
+            <select [ngModel]="addProductForm().categoryId"
+              (ngModelChange)="setAddProductField('categoryId', $event); onCategoryChange($event)">
               <option value="">{{ 'product.selectCategory' | t }}</option>
               <option *ngFor="let c of categories()" [value]="c.id">{{ lang() === 'ar' ? c.nameAr : c.nameEn }}</option>
             </select>
           </div>
           <div class="form-group">
             <label>{{ 'product.subcategory' | t }} *</label>
-            <select [ngModel]="addProductForm().subCategoryId" (ngModelChange)="setAddProductField('subCategoryId', $event)" [disabled]="!addProductForm().categoryId">
+            <select [ngModel]="addProductForm().subCategoryId"
+              (ngModelChange)="setAddProductField('subCategoryId', $event)" [disabled]="!addProductForm().categoryId">
               <option value="">{{ 'product.selectSubcategory' | t }}</option>
-              <option *ngFor="let s of subCategories()" [value]="s.id">{{ lang() === 'ar' ? s.nameAr : s.nameEn }}</option>
+              <option *ngFor="let s of subCategories()" [value]="s.id">{{ lang() === 'ar' ? s.nameAr : s.nameEn }}
+              </option>
             </select>
           </div>
         </div>
         <div class="form-group">
           <label>{{ 'product.productImage' | t }}</label>
           <input type="file" accept="image/*" (change)="onAddProductFileChange($event)">
-          <div class="image-preview" *ngIf="addProductForm().imageUrl && addProductForm().imageUrl.length > 0">
-            <img [src]="addProductForm().imageUrl" alt="Preview">
-          </div>
+          <!-- image preview removed: keep file input only -->
         </div>
       </div>
       <div class="modal-footer">
@@ -261,6 +316,30 @@
         <button class="btn-primary" (click)="submitAddProduct()" [disabled]="isAddingProduct()">
           <span *ngIf="isAddingProduct()" class="spinner-sm"></span>
           {{ isAddingProduct() ? ('product.adding' | t) : ('product.addProduct' | t) }}
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Propose Timeline Modal -->
+  <div class="modal-overlay" *ngIf="showProposeModal()">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>{{ lang() === 'ar' ? 'اقتراح مدة التنفيذ' : 'Propose Execution Time' }}</h3>
+        <button class="close-btn" (click)="closeProposeModal()">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p>{{ lang() === 'ar' ? 'كم يوماً تحتاج لإنجاز هذا الطلب؟' : 'How many days do you need to complete this order?'
+          }}</p>
+        <div class="form-group" style="margin-top: 1rem;">
+          <label>{{ lang() === 'ar' ? 'عدد الأيام' : 'Days' }}</label>
+          <input type="number" [ngModel]="executionDays()" (ngModelChange)="executionDays.set($event)" min="1">
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-secondary" (click)="closeProposeModal()">{{ 'common.cancel' | t }}</button>
+        <button class="btn-primary" (click)="submitPropose()" [disabled]="processingOrder()">
+          {{ lang() === 'ar' ? 'إرسال الاقتراح' : 'Send Proposal' }}
         </button>
       </div>
     </div>

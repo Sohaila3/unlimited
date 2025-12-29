@@ -14,6 +14,11 @@ export const appRoutes: Routes = [
     title: 'Products - Unlimited'
   },
   {
+    path: 'category/:categoryId',
+    loadComponent: () => import('./features/category/category.page').then((m) => m.CategoryPage),
+    title: 'Category - Unlimited'
+  },
+  {
     path: 'categories/:categoryId/subcategories',
     loadComponent: () =>
       import('./features/subcategories/subcategories.page').then((m) => m.SubCategoriesPage),
@@ -109,6 +114,13 @@ export const appRoutes: Routes = [
     path: 'cart',
     loadComponent: () => import('./features/cart/cart.page').then((m) => m.CartPage),
     title: 'Cart - Unlimited'
+  },
+  {
+    path: 'orders',
+    loadComponent: () => import('./features/orders/buyer-orders/buyer-orders.page').then((m) => m.BuyerOrdersPage),
+    title: 'My Orders - Unlimited',
+    canActivate: [RoleGuard],
+    data: { roles: ['Buyer', 'Seller'] }
   },
   {
     path: '**',

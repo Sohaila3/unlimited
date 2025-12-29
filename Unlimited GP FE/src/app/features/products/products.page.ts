@@ -1,25 +1,35 @@
 import { Component, inject, signal, computed, OnInit } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { CommonModule, CurrencyPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { RouterLink, ActivatedRoute } from '@angular/router';
 import { CatalogService } from '../../core/catalog/catalog.service';
 import { I18nService } from '../../core/i18n/i18n.service';
+import { CartService } from '../../core/cart/cart.service';
+
+import { ProductCardComponent } from '../../shared/components/product-card/product-card.component';
 
 @Component({
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink],
+  imports: [CommonModule, FormsModule, ProductCardComponent],
   templateUrl: './products.page.html',
-  styleUrl: './products.page.css'
+  styleUrls: ['./products.page.css']
 })
 export class ProductsPage implements OnInit {
   private readonly catalogService = inject(CatalogService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly cartService = inject(CartService);
   readonly i18n = inject(I18nService);
   lang = computed(() => this.i18n.lang());
+
+  // selected category title to show on top when navigated from landing
+  categoryName = signal<string | null>(null);
 
   loading = signal(false);
   products = signal<any[]>([]);
   categories = signal<any[]>([]);
   subCategories = signal<any[]>([]);
+  // track add-to-cart in progress by product id
+  adding = signal<number[]>([]);
 
   // Filters
   filters = signal({
@@ -31,18 +41,33 @@ export class ProductsPage implements OnInit {
     SortBy: '',
     SortDirection: '',
     pageNumber: 1,
-    pageSize: 20
+    // set large page size so the products page returns all products
+    pageSize: 10000
   });
 
   ngOnInit() {
     this.loadCategories();
+    // read query params for CategoryId or fallback to 'category'
+    const qp = this.route.snapshot.queryParamMap;
+    const catVal = qp.get('CategoryId') ?? qp.get('category');
+    if (catVal) {
+      const catId = +catVal;
+      this.filters.update(f => ({ ...f, CategoryId: catId, pageNumber: 1 }));
+      this.loadSubCategories(catId);
+      this.catalogService.getCategoryById(catId).subscribe({
+        next: (c: any) => {
+          if (c) this.categoryName.set(this.lang() === 'ar' ? (c.nameAr || c.nameEn) : (c.nameEn || c.nameAr));
+        },
+        error: () => { }
+      });
+    }
     this.loadProducts();
   }
 
   loadCategories() {
     this.catalogService.getCategories().subscribe({
       next: (res) => this.categories.set(res || []),
-      error: () => {}
+      error: () => { }
     });
   }
 
@@ -64,6 +89,10 @@ export class ProductsPage implements OnInit {
       pageNumber: f.pageNumber,
       pageSize: f.pageSize
     };
+    const fAny = f as any;
+    // default to show only active + approved products on public products page
+    if (!fAny.Status) params.Status = 'Active';
+    if (!fAny.ApprovalStatus) params.ApprovalStatus = 'Approved';
     if (f.CategoryId) params.CategoryId = f.CategoryId;
     if (f.SubCategoryId) params.SubCategoryId = f.SubCategoryId;
     if (f.MinPrice !== null) params.MinPrice = f.MinPrice;
@@ -81,6 +110,24 @@ export class ProductsPage implements OnInit {
       error: () => {
         this.products.set([]);
         this.loading.set(false);
+      }
+    });
+  }
+
+  addToCart(product: any) {
+    const id = product.productId || product.id;
+    if (!id) return alert(this.lang() === 'ar' ? 'معرف المنتج غير متوفر' : 'Product id missing');
+    // mark as adding
+    this.adding.update(arr => [...arr, id]);
+    this.cartService.addToCart(id, 1).subscribe({
+      next: () => {
+        alert(this.lang() === 'ar' ? 'تم إضافة المنتج إلى السلة' : 'Added to cart');
+        this.adding.update(arr => arr.filter(x => x !== id));
+      },
+      error: (err) => {
+        console.error('addToCart failed', err);
+        this.adding.update(arr => arr.filter(x => x !== id));
+        alert(this.lang() === 'ar' ? 'فشل إضافة المنتج للسلة' : 'Failed to add to cart');
       }
     });
   }

@@ -1,83 +1,92 @@
-<div class="add-product-container">
-      <div class="form-card">
-        <div class="form-header">
-          <button class="back-btn" (click)="cancel()">
-            <span class="material-symbols-outlined">arrow_back</span>
-          </button>
-          <h2>{{ isEdit() ? (lang() === 'ar' ? 'تعديل المنتج' : 'Edit Product') : (lang() === 'ar' ? 'إضافة منتج جديد' : 'Add New Product') }}</h2>
+<div class="modal-overlay" (click)="cancel()">
+  <div class="modal-content" (click)="$event.stopPropagation()">
+    <div class="modal-header">
+      <h2>{{ isEdit() ? (lang() === 'ar' ? 'تعديل المنتج' : 'Edit Product') : (lang() === 'ar' ? 'إضافة منتج جديد' :
+        'Add New Product') }}</h2>
+      <button class="close-btn" (click)="cancel()">
+        <span class="material-symbols-outlined">close</span>
+      </button>
+    </div>
+
+    <form (ngSubmit)="submit()" #productForm="ngForm" class="modal-body">
+      <!-- Image Preview -->
+      <div class="image-section">
+        <div class="image-preview-box" [class.has-image]="form.imageUrl">
+          <img *ngIf="form.imageUrl" [src]="getImageUrl()" alt="Product preview">
+          <div *ngIf="!form.imageUrl && !uploadInProgress()" class="upload-placeholder">
+            <span class="material-symbols-outlined">add_photo_alternate</span>
+            <span>{{ lang() === 'ar' ? 'اختر صورة' : 'Select Image' }}</span>
+          </div>
+          <div *ngIf="uploadInProgress()" class="upload-loading">
+            <div class="spinner"></div>
+          </div>
+        </div>
+        <input type="file" accept="image/*" (change)="onFileChange($event)" id="imageInput" hidden />
+        <label for="imageInput" class="upload-btn">
+          <span class="material-symbols-outlined">upload</span>
+          {{ lang() === 'ar' ? 'رفع صورة' : 'Upload Image' }}
+        </label>
+        <input name="imageUrl" [(ngModel)]="form.imageUrl" required #img="ngModel" hidden />
+      </div>
+
+      <!-- Form Fields -->
+      <div class="fields-section">
+        <div class="form-group">
+          <label>{{ lang() === 'ar' ? 'اسم المنتج' : 'Product Name' }}</label>
+          <input name="title" [(ngModel)]="form.title" required #title="ngModel"
+            [placeholder]="lang() === 'ar' ? 'أدخل اسم المنتج' : 'Enter product name'" />
+          <span *ngIf="title.invalid && title.touched" class="error-text">
+            {{ lang() === 'ar' ? 'اسم المنتج مطلوب' : 'Product name is required' }}
+          </span>
         </div>
 
-        <form (ngSubmit)="submit()" #productForm="ngForm">
-          <div class="form-grid">
-            <div class="form-group">
-              <label>{{ lang() === 'ar' ? 'العنوان' : 'Title' }}</label>
-              <input name="title" [(ngModel)]="form.title" required #title="ngModel"
-                     [placeholder]="lang() === 'ar' ? 'أدخل عنوان المنتج' : 'Enter product title'" />
-              <div *ngIf="title.invalid && title.touched" class="error-text">
-                {{ lang() === 'ar' ? 'العنوان مطلوب' : 'Title is required' }}
-              </div>
-            </div>
-
-            <div class="form-group">
-              <label>{{ lang() === 'ar' ? 'السعر' : 'Price' }}</label>
-              <div class="price-input">
-                <span class="currency">$</span>
-                <input type="number" name="price" [(ngModel)]="form.price" required min="0.01" #price="ngModel" />
-              </div>
-              <div *ngIf="price.invalid && price.touched" class="error-text">
-                {{ lang() === 'ar' ? 'السعر مطلوب ويجب أن يكون أكبر من 0' : 'Price is required and must be greater than 0' }}
-              </div>
-            </div>
-
-            <div class="form-group">
-              <label>{{ lang() === 'ar' ? 'الفئة' : 'Category' }}</label>
-              <select name="categoryId" [(ngModel)]="form.categoryId" (change)="onCategoryChange()" required #cat="ngModel">
-                <option value="">{{ lang() === 'ar' ? 'اختر الفئة' : 'Select Category' }}</option>
-                <option *ngFor="let c of categories()" [ngValue]="c.id">
-              </select>
-              <div *ngIf="cat.invalid && cat.touched" class="error-text">
-                {{ lang() === 'ar' ? 'الفئة مطلوبة' : 'Category is required' }}
-              </div>
-            </div>
-
-            <div class="form-group">
-              <label>{{ lang() === 'ar' ? 'الفئة الفرعية' : 'Subcategory' }}</label>
-              <select name="subCategoryId" [(ngModel)]="form.subCategoryId" required #subCat="ngModel" [disabled]="!form.categoryId">
-                <option value="">{{ lang() === 'ar' ? 'اختر الفئة الفرعية' : 'Select Subcategory' }}</option>
-                <option *ngFor="let s of subCategories()" [ngValue]="s.id">
-              </select>
-              <div *ngIf="subCat.invalid && subCat.touched" class="error-text">
-                {{ lang() === 'ar' ? 'الفئة الفرعية مطلوبة' : 'Subcategory is required' }}
-              </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>{{ lang() === 'ar' ? 'السعر' : 'Price' }}</label>
+            <div class="price-input">
+              <span class="currency">EGP</span>
+              <input type="number" name="price" [(ngModel)]="form.price" required min="0.01" #price="ngModel"
+                placeholder="0.00" />
             </div>
           </div>
 
-          <div class="form-group full-width">
-            <label>{{ lang() === 'ar' ? 'الصورة' : 'Image' }}</label>
-            <div class="image-input-group">
-              <input type="file" accept="image/*" (change)="onFileChange($event)" class="form-input" />
-              <input name="imageUrl" [(ngModel)]="form.imageUrl" required #img="ngModel" style="display:none" />
-              <div class="image-preview" *ngIf="form.imageUrl && form.imageUrl.length > 0">
-                <img [src]="form.imageUrl" alt="Preview" (error)="form.imageUrl = ''" />
-              </div>
-              <div *ngIf="uploadInProgress()" class="image-preview">
-                <div class="spinner"></div>
-              </div>
-            </div>
-            <div *ngIf="img.invalid && img.touched" class="error-text">
-              {{ lang() === 'ar' ? 'الصورة مطلوبة' : 'Image is required' }}
-            </div>
+          <div class="form-group">
+            <label>{{ lang() === 'ar' ? 'الفئة' : 'Category' }}</label>
+            <select name="categoryId" [(ngModel)]="form.categoryId" (change)="onCategoryChange()" required
+              #cat="ngModel">
+              <option [ngValue]="null">{{ lang() === 'ar' ? 'اختر الفئة' : 'Select Category' }}</option>
+              <option *ngFor="let c of categories()" [ngValue]="c.id">
+                {{ lang() === 'ar' ? c.nameAr : c.nameEn }}
+              </option>
+            </select>
           </div>
+        </div>
 
-          <div class="form-actions">
-            <button type="button" class="cancel-btn" (click)="cancel()">
-              {{ lang() === 'ar' ? 'إلغاء' : 'Cancel' }}
-            </button>
-            <button type="submit" class="submit-btn" [disabled]="productForm.invalid || loading()">
-              <span *ngIf="!loading()">{{ isEdit() ? (lang() === 'ar' ? 'تحديث' : 'Update') : (lang() === 'ar' ? 'إنشاء' : 'Create') }}</span>
-              <span *ngIf="loading()" class="spinner"></span>
-            </button>
-          </div>
-        </form>
+        <div class="form-group">
+          <label>{{ lang() === 'ar' ? 'الفئة الفرعية' : 'Subcategory' }}</label>
+          <select name="subCategoryId" [(ngModel)]="form.subCategoryId" required #subCat="ngModel"
+            [disabled]="!form.categoryId">
+            <option [ngValue]="null">{{ lang() === 'ar' ? 'اختر الفئة الفرعية' : 'Select Subcategory' }}</option>
+            <option *ngFor="let s of subCategories()" [ngValue]="s.id">
+              {{ lang() === 'ar' ? s.nameAr : s.nameEn }}
+            </option>
+          </select>
+        </div>
       </div>
-    </div>
+
+      <!-- Actions -->
+      <div class="modal-actions">
+        <button type="button" class="btn-cancel" (click)="cancel()">
+          {{ lang() === 'ar' ? 'إلغاء' : 'Cancel' }}
+        </button>
+        <button type="submit" class="btn-submit" [disabled]="productForm.invalid || loading() || uploadInProgress()">
+          <span *ngIf="loading()" class="spinner-small"></span>
+          <span *ngIf="!loading()">
+            {{ isEdit() ? (lang() === 'ar' ? 'حفظ التغييرات' : 'Save Changes') : (lang() === 'ar' ? 'إضافة المنتج' :
+            'Add Product') }}
+          </span>
+        </button>
+      </div>
+    </form>
+  </div>
+</div>

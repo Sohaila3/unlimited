@@ -11,7 +11,7 @@ type TabType = 'shops' | 'products' | 'users' | 'categories' | 'subcategories';
 
 @Component({
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, TPipe],
+  imports: [CommonModule, FormsModule, TPipe],
   templateUrl: './admin-dashboard.page.html',
   styleUrl: './admin-dashboard.page.css'
 })
@@ -120,23 +120,25 @@ export class AdminDashboardPage {
         const items = Array.isArray(res) ? res : res.items || res.data || [];
         this.pendingShops.set(items || []);
       },
-      error: () => {}
+      error: () => { }
     });
   }
 
-  approveShop(shopId: number)
-  {
+  approveShop(shopId: number) {
     console.log('approveShop called with', shopId);
-    if (!shopId)
-      {
+    if (!shopId) {
       this.error.set('Invalid shop id');
       return;
-      }
+    }
 
     this.adminService.approveShop(shopId).subscribe({
       next: () => {
         this.success.set('Shop approved successfully!');
-        this.loadShops();
+        // Optimistic update: remove from pending shops
+        this.pendingShops.update(shops => shops.filter(s => s.id !== shopId));
+        // Optional: Add to all shops if you want, but likely just removing from pending is enough for "fast update" feel
+        // or re-fetch in background
+        this.loadAllShops();
       },
       error: () => this.error.set('Failed to approve shop')
     });
@@ -173,7 +175,13 @@ export class AdminDashboardPage {
     this.adminService.approveProduct(productId).subscribe({
       next: () => {
         this.success.set('Product approved successfully!');
-        this.loadProducts();
+        // Optimistic update
+        this.products.update(products => products.map(p => {
+          if ((p.id || p.productId) === productId) {
+            return { ...p, approvalStatus: 'Approved', status: 'Active' };
+          }
+          return p;
+        }));
       },
       error: () => this.error.set('Failed to approve product')
     });
@@ -281,6 +289,7 @@ export class AdminDashboardPage {
       imageUrl: cat.imageUrl || ''
     });
     this.editingCategory.set(true);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
   deleteCategory(id: number) {
@@ -316,7 +325,7 @@ export class AdminDashboardPage {
     // Also load categories for dropdown
     this.adminService.getCategories().subscribe({
       next: (res) => this.categories.set(res || []),
-      error: () => {}
+      error: () => { }
     });
   }
 

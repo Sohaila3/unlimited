@@ -1,9 +1,11 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject, signal, computed } from '@angular/core';
-import { Observable, tap } from 'rxjs';
+import { Observable, tap, switchMap, map } from 'rxjs';
 import { API_BASE_URL } from '../api/api.tokens';
 
 export interface CartItem {
+  id?: number;
+  cartItemId?: number;
   productId: number;
   productName?: string;
   productNameAr?: string;
@@ -19,17 +21,13 @@ export interface Cart {
   totalPrice?: number;
 }
 
-export interface CartSummary {
-  totalItems: number;
-  totalPrice: number;
-}
-
 export interface AddToCartRequest {
   productId: number;
   quantity: number;
 }
 
-export interface UpdateQuantityRequest {
+export interface UpdateCartItemRequest {
+  productId: number;
   quantity: number;
 }
 
@@ -43,41 +41,45 @@ export class CartService {
   readonly cartCount = computed(() => this._cartCount());
 
   getCart(): Observable<Cart> {
-    return this.http.get<Cart>(`${this.apiBaseUrl}/api/Cart`).pipe(
+    return this.http.get<Cart>(`${this.apiBaseUrl}/api/cart`).pipe(
       tap((cart) => {
         this._cartCount.set(cart.totalItems ?? cart.items?.length ?? 0);
       })
     );
   }
 
-  getCartSummary(): Observable<CartSummary> {
-    return this.http.get<CartSummary>(`${this.apiBaseUrl}/api/Cart/summary`).pipe(
-      tap((summary) => {
-        this._cartCount.set(summary.totalItems ?? 0);
-      })
-    );
-  }
-
   addToCart(productId: number, quantity: number = 1): Observable<any> {
-    const body: AddToCartRequest = { productId, quantity };
-    return this.http.post<any>(`${this.apiBaseUrl}/api/Cart/items`, body).pipe(
+    // Workaround: Check if item exists to avoid backend 500 (DbUpdateException)
+    return this.getCart().pipe(
+      switchMap(cart => {
+        const existing = cart.items?.find(x => x.productId === productId || (x as any).id === productId);
+        if (existing) {
+          console.log('Product exists in cart, updating quantity instead of adding.');
+          return this.updateItemQuantity(productId, existing.quantity + quantity);
+        } else {
+          const body: AddToCartRequest = { productId, quantity };
+          console.log('Sending AddToCart request:', body);
+          return this.http.post<any>(`${this.apiBaseUrl}/api/cart/add`, body);
+        }
+      }),
       tap(() => {
-        this._cartCount.update((c) => c + quantity);
+        // Refresh count to ensure accuracy
+        this.refreshCartCount();
       })
     );
   }
 
   updateItemQuantity(productId: number, quantity: number): Observable<any> {
-    const body: UpdateQuantityRequest = { quantity };
-    return this.http.put<any>(`${this.apiBaseUrl}/api/Cart/items/${productId}`, body);
+    const body: UpdateCartItemRequest = { productId, quantity };
+    return this.http.put<any>(`${this.apiBaseUrl}/api/cart/update`, body);
   }
 
   removeItem(productId: number): Observable<any> {
-    return this.http.delete<any>(`${this.apiBaseUrl}/api/Cart/items/${productId}`);
+    return this.http.delete<any>(`${this.apiBaseUrl}/api/cart/${productId}`);
   }
 
   clearCart(): Observable<any> {
-    return this.http.delete<any>(`${this.apiBaseUrl}/api/Cart`).pipe(
+    return this.http.delete<any>(`${this.apiBaseUrl}/api/cart`).pipe(
       tap(() => {
         this._cartCount.set(0);
       })
@@ -86,8 +88,10 @@ export class CartService {
 
   // Refresh cart count from server
   refreshCartCount(): void {
-    this.getCartSummary().subscribe({
+    this.getCart().subscribe({
+      next: (cart) => this._cartCount.set(cart.totalItems ?? cart.items?.length ?? 0),
       error: () => this._cartCount.set(0)
     });
   }
 }
+

@@ -24,9 +24,7 @@ import { I18nService } from '../../core/i18n/i18n.service';
           <label>{{ lang() === 'ar' ? 'الصورة' : 'Image' }}</label>
           <input type="file" accept="image/*" (change)="onFileChange($event)" />
           <input name="imageUrl" [(ngModel)]="form.imageUrl" style="display:none" />
-          <div *ngIf="form.imageUrl && form.imageUrl.length > 0" class="image-preview-container">
-            <img [src]="form.imageUrl" alt="Preview" style="max-width:150px; border-radius:6px;" />
-          </div>
+          <!-- preview removed; upload input kept -->
         </div>
         <div class="actions">
           <button type="button" (click)="cancel()">{{ lang() === 'ar' ? 'إلغاء' : 'Cancel' }}</button>

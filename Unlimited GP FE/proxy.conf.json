@@ -3,5 +3,15 @@
     "target": "http://localhost:5142",
     "secure": false,
     "changeOrigin": true
+  },
+  "/uploads": {
+    "target": "http://localhost:5142",
+    "secure": false,
+    "changeOrigin": true
+  },
+  "/Update": {
+    "target": "http://localhost:5142",
+    "secure": false,
+    "changeOrigin": true
   }
 }

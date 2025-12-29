@@ -74,9 +74,11 @@
             <span class="total-price">{{ totalPrice() | currency:'EGP':'symbol':'1.0-2' }}</span>
           </div>
 
-          <button class="btn btn--primary btn--block checkout-btn">
-            <span class="material-symbols-outlined">shopping_cart_checkout</span>
-            {{ 'cart.checkout' | t }}
+          <button class="btn btn--primary btn--block checkout-btn" 
+                  (click)="checkout()" 
+                  [disabled]="checkingOut()">
+            <span class="material-symbols-outlined">{{ checkingOut() ? 'hourglass_empty' : 'shopping_cart_checkout' }}</span>
+            {{ checkingOut() ? (lang() === 'ar' ? 'جاري الطلب...' : 'Processing...') : ('cart.checkout' | t) }}
           </button>
 
           <button class="btn btn--outline btn--block clear-btn" (click)="clearCart()">

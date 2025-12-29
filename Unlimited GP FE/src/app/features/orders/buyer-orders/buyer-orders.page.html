@@ -1,0 +1,144 @@
+<div class="orders-page">
+    <div class="container">
+        <div class="page-header">
+            <h1>{{ lang() === 'ar' ? 'طلباتي' : 'My Orders' }}</h1>
+        </div>
+
+        <!-- Tabs -->
+        <div class="tabs">
+            <button [class.active]="activeTab() === 'pending'" (click)="setTab('pending')">
+                {{ lang() === 'ar' ? 'يحتاج موافقة' : 'Action Required' }}
+            </button>
+            <button [class.active]="activeTab() === 'active'" (click)="setTab('active')">
+                {{ lang() === 'ar' ? 'الطلبات الحالية' : 'Active Orders' }}
+            </button>
+            <button [class.active]="activeTab() === 'history'" (click)="setTab('history')">
+                {{ lang() === 'ar' ? 'السجل' : 'History' }}
+            </button>
+        </div>
+
+        <!-- Loading -->
+        <div class="loading-state" *ngIf="loading()">
+            <div class="spinner"></div>
+            <p>{{ lang() === 'ar' ? 'جاري التحميل...' : 'Loading...' }}</p>
+        </div>
+
+        <!-- Empty State -->
+        <div *ngIf="!loading() && orders().length === 0" class="empty-state">
+            <span class="material-symbols-outlined">shopping_bag</span>
+            <p>{{ lang() === 'ar' ? 'لا توجد طلبات هنا' : 'No orders found' }}</p>
+        </div>
+
+        <!-- Orders List -->
+        <div class="orders-list" *ngIf="!loading() && orders().length > 0">
+            <div class="order-card" *ngFor="let order of orders()">
+                <div class="order-header">
+                    <span class="order-number">#{{ order.orderNumber || order.orderId }}</span>
+                    <span class="order-date">{{ order.createdAt | date:'mediumDate' }}</span>
+                    <span class="status-badge" [class]="order.status.toLowerCase()">
+                        {{ getStatusLabel(order.status) }}
+                    </span>
+                </div>
+
+                <div class="order-body">
+                    <div class="order-items">
+                        <div class="order-item" *ngFor="let item of order.items">
+                            <div class="item-name">{{ item.productName || 'Product' }}</div>
+                            <div class="item-qty">x{{ item.quantity }}</div>
+                            <div class="item-price">{{ item.subtotal | currency:'EGP':'symbol':'1.0-2' }}</div>
+                        </div>
+                    </div>
+                    <div class="order-total">
+                        <span>{{ lang() === 'ar' ? 'الإجمالي' : 'Total' }}</span>
+                        <span class="amount">{{ order.grandTotal | currency:'EGP':'symbol':'1.0-2' }}</span>
+                    </div>
+                </div>
+
+                <!-- Order Actions based on Status -->
+                <div class="order-actions">
+
+                    <!-- BuyerPending: Confirm or Reject Proposed Execution Days -->
+                    <div *ngIf="order.status === 'BuyerPending'" class="action-group">
+                        <div class="proposal-info">
+                            <span class="material-symbols-outlined">schedule</span>
+                            <p>
+                                {{ lang() === 'ar'
+                                ? 'يقترح البائع التنفيذ خلال ' + order.executionDays + ' يوم.'
+                                : 'Seller proposes to finish in ' + order.executionDays + ' days.' }}
+                            </p>
+                        </div>
+                        <div class="buttons">
+                            <button class="btn-success" (click)="confirmExecution(order, true)">
+                                {{ lang() === 'ar' ? 'موافق' : 'Accept' }}
+                            </button>
+                            <button class="btn-danger" (click)="confirmExecution(order, false)">
+                                {{ lang() === 'ar' ? 'رفض' : 'Reject' }}
+                            </button>
+                            <button class="btn-outline" (click)="openCancelModal(order)">
+                                {{ lang() === 'ar' ? 'إلغاء الطلب' : 'Cancel Order' }}
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- InProgress: Just View / Cancel -->
+                    <div *ngIf="order.status === 'InProgress'" class="action-group">
+                        <div class="info-message">
+                            {{ lang() === 'ar' ? 'البائع يعمل على طلبك حالياً.' : 'Seller is working on your order.' }}
+                        </div>
+                        <button class="btn-outline" (click)="openCancelModal(order)">
+                            {{ lang() === 'ar' ? 'إلغاء الطلب' : 'Cancel Order' }}
+                        </button>
+                    </div>
+
+                    <!-- CompletedBySeller: Confirm Delivery -->
+                    <div *ngIf="order.status === 'CompletedBySeller'" class="action-group">
+                        <div class="info-message success">
+                            {{ lang() === 'ar' ? 'الطلب جاهز للتسليم!' : 'Order is ready for delivery!' }}
+                        </div>
+                        <div class="buttons">
+                            <button class="btn-primary" (click)="openConfirmDelivery(order)">
+                                {{ lang() === 'ar' ? 'تأكيد الاستلام' : 'Confirm Delivery' }}
+                            </button>
+                            <button class="btn-outline" (click)="openCancelModal(order)">
+                                {{ lang() === 'ar' ? 'إبلاغ عن مشكلة / إلغاء' : 'Report Issue / Cancel' }}
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- SellerPending: Waiting -->
+                    <div *ngIf="order.status === 'SellerPending'" class="action-group">
+                        <div class="info-message">
+                            {{ lang() === 'ar' ? 'بانتظار قبول البائع...' : 'Waiting for seller approval...' }}
+                        </div>
+                        <button class="btn-outline" (click)="openCancelModal(order)">
+                            {{ lang() === 'ar' ? 'إلغاء الطلب' : 'Cancel Order' }}
+                        </button>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Cancel Modal -->
+    <div class="modal-overlay" *ngIf="showCancelModal()">
+        <div class="modal">
+            <div class="modal-header">
+                <h3>{{ lang() === 'ar' ? 'إلغاء الطلب' : 'Cancel Order' }}</h3>
+                <button class="close-btn" (click)="closeCancelModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <label>{{ lang() === 'ar' ? 'سبب الإلغاء' : 'Reason for cancellation' }}</label>
+                <textarea [ngModel]="cancelReason()" (ngModelChange)="cancelReason.set($event)" rows="3"></textarea>
+            </div>
+            <div class="modal-footer">
+                <button class="btn-secondary" (click)="closeCancelModal()">{{ lang() === 'ar' ? 'تراجع' : 'Back'
+                    }}</button>
+                <button class="btn-danger" (click)="submitCancel()" [disabled]="cancelling()">
+                    {{ lang() === 'ar' ? 'تأكيد الإلغاء' : 'Confirm Cancel' }}
+                </button>
+            </div>
+        </div>
+    </div>
+</div>

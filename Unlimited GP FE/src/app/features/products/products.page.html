@@ -2,7 +2,8 @@
   <div class="page-header">
     <h1>
       <span class="material-symbols-outlined">inventory_2</span>
-      {{ lang() === 'ar' ? 'المنتجات' : 'Products' }}
+      <ng-container *ngIf="categoryName(); else defaultTitle">{{ categoryName() }}</ng-container>
+      <ng-template #defaultTitle>{{ lang() === 'ar' ? 'المنتجات' : 'Products' }}</ng-template>
     </h1>
   </div>
 
@@ -34,28 +35,22 @@
       <!-- Search -->
       <div class="filter-group search-group">
         <label>{{ lang() === 'ar' ? 'بحث' : 'Search' }}</label>
-        <input type="text" 
-               [placeholder]="lang() === 'ar' ? 'ابحث عن منتج...' : 'Search products...'"
-               [ngModel]="filters().Search"
-               (ngModelChange)="updateSearch($event)">
+        <input type="text" [placeholder]="lang() === 'ar' ? 'ابحث عن منتج...' : 'Search products...'"
+          [ngModel]="filters().Search" (ngModelChange)="updateSearch($event)">
       </div>
 
       <!-- Min Price -->
       <div class="filter-group">
         <label>{{ lang() === 'ar' ? 'أقل سعر' : 'Min Price' }}</label>
-        <input type="number" 
-               [placeholder]="lang() === 'ar' ? '0' : '0'"
-               [ngModel]="filters().MinPrice"
-               (ngModelChange)="updateMinPrice($event)">
+        <input type="number" [placeholder]="lang() === 'ar' ? '0' : '0'" [ngModel]="filters().MinPrice"
+          (ngModelChange)="updateMinPrice($event)">
       </div>
 
       <!-- Max Price -->
       <div class="filter-group">
         <label>{{ lang() === 'ar' ? 'أعلى سعر' : 'Max Price' }}</label>
-        <input type="number" 
-               [placeholder]="lang() === 'ar' ? '1000' : '1000'"
-               [ngModel]="filters().MaxPrice"
-               (ngModelChange)="updateMaxPrice($event)">
+        <input type="number" [placeholder]="lang() === 'ar' ? '1000' : '1000'" [ngModel]="filters().MaxPrice"
+          (ngModelChange)="updateMaxPrice($event)">
       </div>
 
       <!-- Sort By -->
@@ -100,23 +95,9 @@
 
   <!-- Products Grid -->
   <div *ngIf="!loading()" class="products-grid">
-    <div *ngFor="let product of products()" class="product-card">
-      <div class="product-image">
-        <img *ngIf="product.imageUrl || product.mainImage" 
-             [src]="product.imageUrl || product.mainImage" 
-             [alt]="product.title || product.name">
-        <div *ngIf="!product.imageUrl && !product.mainImage" class="no-image">
-          <span class="material-symbols-outlined">image</span>
-        </div>
-      </div>
-      <div class="product-info">
-        <h3 class="product-title">{{ product.title || product.name }}</h3>
-        <p class="product-price">{{ product.price | currency }}</p>
-        <a [routerLink]="['/product', product.id || product.productId]" class="btn-view">
-          {{ lang() === 'ar' ? 'عرض التفاصيل' : 'View Details' }}
-        </a>
-      </div>
-    </div>
+    <app-product-card *ngFor="let product of products()" [product]="product" mode="public"
+      [addingToCart]="adding().includes(product.productId || product.id)" (addToCart)="addToCart($event)">
+    </app-product-card>
   </div>
 
   <!-- Empty State -->

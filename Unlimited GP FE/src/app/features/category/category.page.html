@@ -1,0 +1,24 @@
+<div class="category-page">
+  <div class="page-header">
+    <h1>
+      <span class="material-symbols-outlined">category</span>
+      <ng-container *ngIf="categoryName(); else defaultTitle">{{ categoryName() }}</ng-container>
+      <ng-template #defaultTitle>{{ lang() === 'ar' ? 'التصنيف' : 'Category' }}</ng-template>
+    </h1>
+  </div>
+
+  <div *ngIf="loading()" class="loading">
+    <div class="spinner"></div>
+    {{ lang() === 'ar' ? 'جاري التحميل...' : 'Loading...' }}
+  </div>
+
+  <div *ngIf="!loading() && products().length > 0" class="products-grid">
+    <app-product-card *ngFor="let product of products()" [product]="product" mode="public">
+    </app-product-card>
+  </div>
+
+  <div *ngIf="!loading() && products().length === 0" class="empty-state">
+    <span class="material-symbols-outlined">inventory_2</span>
+    <p>{{ lang() === 'ar' ? 'لا توجد منتجات في هذا التصنيف' : 'No products in this category' }}</p>
+  </div>
+</div>

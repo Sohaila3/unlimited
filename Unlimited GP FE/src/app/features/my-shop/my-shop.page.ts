@@ -1,5 +1,5 @@
 import { Component, inject, signal, computed } from '@angular/core';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { NgIf, NgFor, CommonModule, CurrencyPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ShopService, ShopModel } from '../../core/shop/shop.service';
@@ -10,13 +10,16 @@ import { Category, SubCategory } from '../../core/models/catalog.models';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { TPipe } from '../../core/i18n/t.pipe';
 
+import { ProductCardComponent } from '../../shared/components/product-card/product-card.component';
+import { OrderService, Order } from '../../core/order/order.service';
+
 type ProductTabType = 'all' | 'active' | 'inactive' | 'pending';
 
 @Component({
   standalone: true,
   templateUrl: './my-shop.page.html',
   styleUrls: ['./my-shop.page.css'],
-  imports: [NgIf, NgFor, CommonModule, FormsModule, CurrencyPipe, TPipe]
+  imports: [NgIf, NgFor, CommonModule, FormsModule, TPipe, ProductCardComponent]
 })
 export class MyShopPage {
   private readonly shopService = inject(ShopService);
@@ -38,11 +41,20 @@ export class MyShopPage {
 
   // Product filters
   protected readonly activeProducts = computed(() =>
-    this.products().filter(p => (p.status || '').toString().toLowerCase() === 'active' &&
-      (p.approvalStatus || 'Approved').toString().toLowerCase() === 'approved')
+    this.products().filter(p => {
+      const status = (p.status || '').toString().toLowerCase();
+      // treat missing approvalStatus as approved (backend may omit the field)
+      const approval = (p.approvalStatus ?? 'Approved').toString().toLowerCase();
+      return status === 'active' && approval === 'approved';
+    })
   );
   protected readonly inactiveProducts = computed(() =>
-    this.products().filter(p => (p.status || '').toString().toLowerCase() === 'inactive')
+    // show only approved inactive products; pending items should remain in Pending tab
+    this.products().filter(p => {
+      const status = (p.status || '').toString().toLowerCase();
+      const approval = (p.approvalStatus ?? 'Approved').toString().toLowerCase();
+      return status === 'inactive' && approval === 'approved';
+    })
   );
   protected readonly pendingProducts = computed(() =>
     this.products().filter(p => (p.approvalStatus || '').toString().toLowerCase() === 'pending')
@@ -91,9 +103,97 @@ export class MyShopPage {
 
   protected readonly uploadInProgress = signal(false);
 
+  // Orders
+  private readonly orderService = inject(OrderService);
+  protected readonly orderingTab = signal<'active' | 'history'>('active');
+  protected readonly orders = signal<Order[]>([]);
+
+  // Propose Execution Modal
+  protected readonly showProposeModal = signal(false);
+  protected readonly selectedOrder = signal<Order | null>(null);
+  protected readonly executionDays = signal(1);
+  protected readonly processingOrder = signal(false);
+
+  protected readonly displayedOrders = computed(() => {
+    const tab = this.orderingTab();
+    const all = this.orders();
+    if (tab === 'active') { // SellerPending, BuyerPending, InProgress
+      return all.filter(o => ['SellerPending', 'BuyerPending', 'InProgress'].includes(o.status));
+    } else { // CompletedBySeller, Delivered, Cancelled, Refunded
+      return all.filter(o => !['SellerPending', 'BuyerPending', 'InProgress'].includes(o.status));
+    }
+  });
+
 
   constructor() {
     this.load();
+  }
+
+  onEditProduct(product: any) {
+    this.router.navigate(['/my-shop/add-product'], {
+      state: { product, shopId: this.shop()?.shopId }
+    });
+  }
+
+  onDeleteProduct(product: any) {
+    const s = this.shop() as any;
+    const shopId = s?.shopId;
+    if (!shopId) return;
+
+    this.shopService.deleteProduct(shopId, product.productId || product.id).subscribe({
+      next: () => {
+        this.loadProducts(shopId);
+        alert(this.lang() === 'ar' ? 'تم حذف المنتج.' : 'Product deleted.');
+      },
+      error: (err) => {
+        console.error('Failed to delete product', err);
+        alert(this.lang() === 'ar' ? 'فشل حذف المنتج.' : 'Failed to delete product.');
+      }
+    });
+  }
+
+  // Toggle Active <-> InActive for a product (seller action, only after admin approved)
+  toggleProductStatus(product: any) {
+    const s = this.shop() as any;
+    const shopId = s?.shopId || s?.id;
+    if (!shopId) return alert(this.lang() === 'ar' ? 'معرف المتجر مفقود.' : 'Missing shopId.');
+
+    // determine current status precedence: prefer product.status, fallback to Active
+    const current = (product.status || 'Active').toString();
+    const newStatus = current.toLowerCase() === 'active' ? 'InActive' : 'Active';
+    // Disable repeated clicks while updating
+    (product as any)._updating = true;
+
+    this.shopService.patchProductStatus(shopId, product.productId || product.id, newStatus).subscribe({
+      next: (res: any) => {
+        // If server returns the updated product, use it; otherwise set status from newStatus
+        const updated = res && (res.product || res) ? (res.product || res) : null;
+        const idx = this.products().findIndex(p => (p.productId || p.id) === (product.productId || product.id));
+        if (idx >= 0) {
+          const arr = [...this.products()];
+          if (updated) {
+            arr[idx] = updated;
+          } else {
+            arr[idx] = { ...arr[idx], status: newStatus };
+          }
+          this.products.set(arr as any);
+        }
+        (product as any)._updating = false;
+      },
+      error: (err) => {
+        console.error('Failed to update product status', err);
+        (product as any)._updating = false;
+        const msg = err?.error?.message || err?.message || (this.lang() === 'ar' ? 'فشل تغيير حالة المنتج.' : 'Failed to change product status.');
+        alert(msg);
+      }
+    });
+  }
+
+  // whether the seller can toggle this product's status (not allowed for pending/rejected)
+  canToggleProduct(product: any) {
+    const ap = (product.approvalStatus || '').toString().toLowerCase();
+    if (!ap) return true; // no approval info -> allow toggle
+    return ap !== 'pending' && ap !== 'rejected';
   }
 
   protected load(): void {
@@ -111,6 +211,7 @@ export class MyShopPage {
 
         if (s?.shopId) {
           this.loadProducts(s.shopId);
+          this.loadOrders(); // Load orders
           this.editForm.set({
             shopName: s.shopName || s.name || '',
             description: s.description || '',
@@ -241,6 +342,10 @@ export class MyShopPage {
       shopId: Number(shopId),
       categoryId: Number(form.categoryId),
       subCategoryId: Number(form.subCategoryId),
+      // mark new product as pending approval so it appears in seller's pending tab
+      approvalStatus: 'Pending',
+      // start as inactive until admin approves
+      status: 'InActive',
       title: form.title,
       price: form.price,
       images: form.imageUrl ? [{
@@ -357,5 +462,68 @@ export class MyShopPage {
     const cur = this.addProductForm();
     // @ts-ignore - dynamic key assignment
     this.addProductForm.set({ ...cur, [field as string]: value });
+  }
+
+  // --- Order Management ---
+
+  loadOrders() {
+    this.orderService.getOrdersForSeller({}, 1, 100).subscribe({
+      next: (res) => {
+        // Sort by date desc
+        const items = res.items || [];
+        items.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+        this.orders.set(items);
+      },
+      error: (err) => console.error('Failed to load orders', err)
+    });
+  }
+
+  setOrderingTab(tab: 'active' | 'history') {
+    this.orderingTab.set(tab);
+  }
+
+  openProposeModal(order: any) {
+    this.selectedOrder.set(order);
+    this.executionDays.set(3); // default
+    this.showProposeModal.set(true);
+  }
+
+  closeProposeModal() {
+    this.showProposeModal.set(false);
+    this.selectedOrder.set(null);
+  }
+
+  submitPropose() {
+    const order = this.selectedOrder();
+    const days = this.executionDays();
+    if (!order || days < 0) return;
+
+    this.processingOrder.set(true);
+    this.orderService.proposeExecution(order.orderId, days).subscribe({
+      next: () => {
+        this.processingOrder.set(false);
+        this.closeProposeModal();
+        alert(this.lang() === 'ar' ? 'تم إرسال الاقتراح للمشتري' : 'Proposal sent to buyer');
+        this.loadOrders();
+      },
+      error: () => {
+        this.processingOrder.set(false);
+        alert(this.lang() === 'ar' ? 'فشل إرسال الاقتراح' : 'Failed to send proposal');
+      }
+    });
+  }
+
+  markReady(order: any) {
+    if (!confirm(this.lang() === 'ar' ? 'هل أنت متأكد أن الطلب جاهز؟' : 'Are you sure the order is ready?')) return;
+
+    this.orderService.markReadyForDelivery(order.orderId).subscribe({
+      next: () => {
+        alert(this.lang() === 'ar' ? 'تم تحديث حالة الطلب' : 'Order marked as ready');
+        this.loadOrders();
+      },
+      error: () => {
+        alert(this.lang() === 'ar' ? 'فشل تحديث الحالة' : 'Failed to update status');
+      }
+    });
   }
 }

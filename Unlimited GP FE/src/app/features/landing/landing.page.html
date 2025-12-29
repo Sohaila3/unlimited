@@ -5,7 +5,7 @@
       <div class="hero-text">
         <h1>{{ 'landing.hero.title' | t }}</h1>
         <p class="subtitle">{{ 'landing.hero.subtitle' | t }}</p>
-        
+
         <div class="search-bar-large">
           <span class="material-symbols-outlined search-icon">search</span>
           <input type="text" [placeholder]="i18n.t('landing.searchPlaceholder')">
@@ -24,12 +24,9 @@
       <p>{{ lang() === 'ar' ? 'اكتشف منتجاتنا المتنوعة حسب التصنيف' : 'Discover our diverse products by category' }}</p>
     </div>
     <div class="categories-grid" *ngIf="categories().length > 0; else noCategories">
-      <a *ngFor="let category of categories()" 
-         class="category-card" 
-         [routerLink]="['/explore']"
-         [queryParams]="{category: category.id}">
-        <div class="category-image" 
-             [style.backgroundImage]="'url(' + (category.imageUrl || 'assets/placeholder.png') + ')'">
+      <a *ngFor="let category of categories()" class="category-card" [routerLink]="['/category', category.id]">
+        <div class="category-image"
+          [style.backgroundImage]="'url(' + (category.imageUrl || 'assets/placeholder.png') + ')'">
         </div>
         <div class="category-overlay">
           <h3>{{ lang() === 'ar' ? category.nameAr : category.nameEn }}</h3>
@@ -52,28 +49,15 @@
   <section class="products-section">
     <div class="section-header">
       <h2>{{ lang() === 'ar' ? 'أحدث المنتجات' : 'Latest Products' }}</h2>
-      <a routerLink="/explore" class="view-all-btn">
+      <a routerLink="/products" class="view-all-btn">
         {{ lang() === 'ar' ? 'عرض الكل' : 'View All' }}
         <span class="material-symbols-outlined">arrow_forward</span>
       </a>
     </div>
     <div class="products-grid" *ngIf="products().length > 0; else noProducts">
-      <div *ngFor="let product of products()" class="product-card">
-        <img [src]="product.imageUrl || 'assets/placeholder.png'" [alt]="product.title" onerror="this.src='assets/placeholder.png'">
-        <div class="product-overlay">
-          <div class="overlay-top">
-            <span class="material-symbols-outlined">favorite</span>
-            <span class="material-symbols-outlined">add</span>
-          </div>
-          <div class="overlay-bottom">
-            <div class="user-info">
-              <div class="user-avatar"></div>
-              <span>{{ product.title }}</span>
-            </div>
-            <span class="material-symbols-outlined">download</span>
-          </div>
-        </div>
-      </div>
+      <app-product-card *ngFor="let product of products()" [product]="product" mode="public"
+        [addingToCart]="addingIds().includes(product.productId || product.id)" (addToCart)="addToCart($event)">
+      </app-product-card>
     </div>
     <ng-template #noProducts>
       <p class="no-data">{{ 'landing.noProducts' | t }}</p>

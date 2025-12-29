@@ -11,6 +11,7 @@ export interface CreateShopRequest {
 
 export interface ShopModel {
   shopId?: number;
+  id?: number;
   shopName?: string;
   name?: string;
   ownerUserName?: string;
@@ -47,5 +48,26 @@ export class ShopService {
     Object.keys(query).forEach((k) => params.set(k, String(query[k])));
     const q = params.toString() ? `?${params.toString()}` : '';
     return this.http.get<any>(`${this.apiBaseUrl}/api/shops/${shopId}/products${q}`);
+  }
+
+  // toggle product status (Active / InActive)
+  patchProductStatus(shopId: number | string, productId: number | string, status: 'Active' | 'InActive' | string) {
+    // prefer shop-scoped endpoint
+    return this.http.patch<any>(`${this.apiBaseUrl}/api/shops/${shopId}/products/${productId}/status`, { status });
+  }
+
+  updateProduct(shopId: number | string, productId: number | string, payload: any): Observable<any> {
+    // Backend uses /Update with query params and body containing shopId + productId
+    const body = {
+      ...payload,
+      shopId: Number(shopId),
+      productId: Number(productId)
+    };
+    return this.http.put<any>(`${this.apiBaseUrl}/Update?shopId=${shopId}&productId=${productId}`, body);
+  }
+
+  deleteProduct(shopId: number | string, productId: number | string): Observable<any> {
+    // prefer shop-scoped delete endpoint
+    return this.http.delete<any>(`${this.apiBaseUrl}/api/shops/${shopId}/products/${productId}`);
   }
 }

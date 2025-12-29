@@ -97,14 +97,12 @@
       <div class="filters-bar">
         <div class="filter-group">
           <label>{{ 'admin.searchByName' | t }}</label>
-          <input type="text" [placeholder]="i18n.t('admin.searchByName')"
-                 [ngModel]="shopFilters().Name"
-                 (ngModelChange)="updateShopName($event)">
+          <input type="text" [placeholder]="i18n.t('admin.searchByName')" [ngModel]="shopFilters().Name"
+            (ngModelChange)="updateShopName($event)">
         </div>
         <div class="filter-group">
           <label>{{ 'common.status' | t }}</label>
-          <select [ngModel]="shopFilters().Status"
-                  (ngModelChange)="updateShopStatus($event)">
+          <select [ngModel]="shopFilters().Status" (ngModelChange)="updateShopStatus($event)">
             <option value="">{{ 'admin.allStatus' | t }}</option>
             <option value="Active">{{ 'common.active' | t }}</option>
             <option value="Pending">{{ 'common.pending' | t }}</option>
@@ -134,7 +132,7 @@
               <td>{{ shop.name }}</td>
               <!-- <td>{{ shop.ownerUserName }}</td> -->
               <td>
-                <span class="badge" [ngClass]="shop.status?.toLowerCase()">{{ shop.status }}</span>
+                <span class="badge" [ngClass]="shop.status.toLowerCase()">{{ shop.status }}</span>
               </td>
               <td class="actions">
                 <button *ngIf="shop.status !== 'Active'" class="btn-approve" (click)="approveShop(shop.id)">
@@ -159,8 +157,7 @@
       <div class="filters-bar">
         <div class="filter-group">
           <label>{{ 'admin.approval' | t }}</label>
-          <select [ngModel]="productFilters().ApprovalStatus"
-                  (ngModelChange)="updateProductApprovalStatus($event)">
+          <select [ngModel]="productFilters().ApprovalStatus" (ngModelChange)="updateProductApprovalStatus($event)">
             <option value="">{{ 'admin.allApprovalStatus' | t }}</option>
             <option value="Pending">{{ 'common.pending' | t }}</option>
             <option value="Approved">{{ 'common.approved' | t }}</option>
@@ -169,8 +166,7 @@
         </div>
         <div class="filter-group" *ngIf="productFilters().ApprovalStatus === 'Approved'">
           <label>{{ 'common.status' | t }}</label>
-          <select [ngModel]="productFilters().Status"
-                  (ngModelChange)="updateProductStatus($event)">
+          <select [ngModel]="productFilters().Status" (ngModelChange)="updateProductStatus($event)">
             <option value="">{{ 'admin.allStatus' | t }}</option>
             <option value="Active">{{ 'common.active' | t }}</option>
             <option value="InActive">{{ 'common.inactive' | t }}</option>
@@ -193,12 +189,15 @@
               <td>{{ product.title || product.name }}</td>
               <td>{{ product.price | currency }}</td>
               <td><span class="badge" [ngClass]="product.status?.toLowerCase()">{{ product.status }}</span></td>
-              <td><span class="badge" [ngClass]="product.approvalStatus?.toLowerCase()">{{ product.approvalStatus }}</span></td>
+              <td><span class="badge" [ngClass]="product.approvalStatus?.toLowerCase()">{{ product.approvalStatus
+                  }}</span></td>
               <td class="actions">
-                <button *ngIf="product.approvalStatus !== 'Approved'" class="btn-approve" (click)="approveProduct(product.id || product.productId)">
+                <button *ngIf="product.approvalStatus !== 'Approved'" class="btn-approve"
+                  (click)="approveProduct(product.id || product.productId)">
                   <span class="material-symbols-outlined">check</span>
                 </button>
-                <button *ngIf="product.approvalStatus !== 'Rejected'" class="btn-reject" (click)="openRejectProductModal(product.id || product.productId)">
+                <button *ngIf="product.approvalStatus !== 'Rejected'" class="btn-reject"
+                  (click)="openRejectProductModal(product.id || product.productId)">
                   <span class="material-symbols-outlined">close</span>
                 </button>
               </td>
@@ -217,14 +216,12 @@
       <div class="form-card">
         <div class="form-group">
           <label>{{ lang() === 'ar' ? 'اسم المستخدم' : 'Username' }}</label>
-          <input type="text" [placeholder]="i18n.t('admin.enterUsername')"
-                 [ngModel]="assignRoleData().userName"
-                 (ngModelChange)="updateAssignRoleUserName($event)">
+          <input type="text" [placeholder]="i18n.t('admin.enterUsername')" [ngModel]="assignRoleData().userName"
+            (ngModelChange)="updateAssignRoleUserName($event)">
         </div>
         <div class="form-group">
           <label>{{ lang() === 'ar' ? 'الدور' : 'Role Name' }}</label>
-          <select [ngModel]="assignRoleData().roleName"
-                  (ngModelChange)="updateAssignRoleRoleName($event)">
+          <select [ngModel]="assignRoleData().roleName" (ngModelChange)="updateAssignRoleRoleName($event)">
             <option value="">{{ 'admin.selectRole' | t }}</option>
             <option value="Buyer">{{ 'role.buyer' | t }}</option>
             <option value="Seller">{{ 'role.seller' | t }}</option>
@@ -244,29 +241,27 @@
       <div class="form-card">
         <div class="form-group">
           <label>{{ 'common.name' | t }} *</label>
-          <input type="text" [placeholder]="i18n.t('admin.categoryName')"
-                 [ngModel]="categoryForm().name"
-                 (ngModelChange)="updateCategoryName($event)">
+          <input type="text" [placeholder]="i18n.t('admin.categoryName')" [ngModel]="categoryForm().name"
+            (ngModelChange)="updateCategoryName($event)">
         </div>
         <div class="form-group">
           <label>{{ 'common.description' | t }}</label>
-          <textarea [placeholder]="i18n.t('common.description')"
-                    [ngModel]="categoryForm().description"
-                    (ngModelChange)="updateCategoryDescription($event)"></textarea>
+          <textarea [placeholder]="i18n.t('common.description')" [ngModel]="categoryForm().description"
+            (ngModelChange)="updateCategoryDescription($event)"></textarea>
         </div>
         <div class="form-group">
           <label>{{ lang() === 'ar' ? 'صورة التصنيف' : 'Category Image' }}</label>
           <input type="file" accept="image/*" (change)="onCategoryFileChange($event)">
-          <div class="image-preview" *ngIf="categoryForm().imageUrl && categoryForm().imageUrl.length > 0">
-            <img [src]="categoryForm().imageUrl" alt="Preview" style="max-width: 150px; max-height: 150px; margin-top: 8px; border-radius: 8px;">
-          </div>
-          <span *ngIf="uploadInProgress()" class="upload-status">{{ lang() === 'ar' ? 'جاري الرفع...' : 'Uploading...' }}</span>
+          <!-- preview removed: keep file input and upload status -->
+          <span *ngIf="uploadInProgress()" class="upload-status">{{ lang() === 'ar' ? 'جاري الرفع...' : 'Uploading...'
+            }}</span>
         </div>
         <div class="form-actions">
           <button class="btn-primary" (click)="saveCategory()">
             {{ editingCategory() ? ('common.update' | t) : ('common.create' | t) }}
           </button>
-          <button *ngIf="editingCategory()" class="btn-secondary" (click)="resetCategoryForm()">{{ 'common.cancel' | t }}</button>
+          <button *ngIf="editingCategory()" class="btn-secondary" (click)="resetCategoryForm()">{{ 'common.cancel' | t
+            }}</button>
         </div>
       </div>
     </div>
@@ -317,23 +312,22 @@
       <div class="form-card">
         <div class="form-group">
           <label>{{ lang() === 'ar' ? 'التصنيف' : 'Category' }} *</label>
-          <select [ngModel]="subCategoryForm().categoryId"
-                  (ngModelChange)="updateSubCategoryCategoryId($event)">
+          <select [ngModel]="subCategoryForm().categoryId" (ngModelChange)="updateSubCategoryCategoryId($event)">
             <option [value]="0">{{ lang() === 'ar' ? 'اختر التصنيف' : 'Select Category' }}</option>
             <option *ngFor="let cat of categories()" [value]="cat.id || cat.categoryId">{{ cat.name }}</option>
           </select>
         </div>
         <div class="form-group">
           <label>{{ 'common.name' | t }} *</label>
-          <input type="text" [placeholder]="i18n.t('admin.subcategoryName')"
-                 [ngModel]="subCategoryForm().name"
-                 (ngModelChange)="updateSubCategoryName($event)">
+          <input type="text" [placeholder]="i18n.t('admin.subcategoryName')" [ngModel]="subCategoryForm().name"
+            (ngModelChange)="updateSubCategoryName($event)">
         </div>
         <div class="form-actions">
           <button class="btn-primary" (click)="saveSubCategory()">
             {{ editingSubCategory() ? ('common.update' | t) : ('common.create' | t) }}
           </button>
-          <button *ngIf="editingSubCategory()" class="btn-secondary" (click)="resetSubCategoryForm()">{{ 'common.cancel' | t }}</button>
+          <button *ngIf="editingSubCategory()" class="btn-secondary" (click)="resetSubCategoryForm()">{{ 'common.cancel'
+            | t }}</button>
         </div>
       </div>
     </div>
@@ -381,9 +375,8 @@
       <div class="modal-body">
         <div class="form-group">
           <label>{{ 'admin.rejectionMessage' | t }}</label>
-          <textarea [placeholder]="i18n.t('admin.enterRejectionReason')"
-                    [ngModel]="rejectMessage()"
-                    (ngModelChange)="updateRejectMessage($event)"></textarea>
+          <textarea [placeholder]="i18n.t('admin.enterRejectionReason')" [ngModel]="rejectMessage()"
+            (ngModelChange)="updateRejectMessage($event)"></textarea>
         </div>
       </div>
       <div class="modal-footer">

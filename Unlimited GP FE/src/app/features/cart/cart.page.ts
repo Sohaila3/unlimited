@@ -1,7 +1,8 @@
 import { Component, inject, signal, computed, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { CartService, Cart, CartItem } from '../../core/cart/cart.service';
+import { OrderService } from '../../core/order/order.service';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { TPipe } from '../../core/i18n/t.pipe';
 
@@ -13,10 +14,13 @@ import { TPipe } from '../../core/i18n/t.pipe';
 })
 export class CartPage implements OnInit {
   private readonly cartService = inject(CartService);
+  private readonly orderService = inject(OrderService);
+  private readonly router = inject(Router);
   readonly i18n = inject(I18nService);
 
   protected readonly loading = signal(true);
   protected readonly updating = signal<number | null>(null); // productId being updated
+  protected readonly checkingOut = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly cart = signal<Cart | null>(null);
 
@@ -123,7 +127,42 @@ export class CartPage implements OnInit {
     });
   }
 
+  checkout(): void {
+    const cartItems = this.items();
+    if (cartItems.length === 0) return;
+
+    this.checkingOut.set(true);
+
+    // Checkout each cart item (backend creates order per cart item)
+    // For now, checkout the first item - user can repeat for others
+    const firstItem = cartItems[0];
+    const cartItemId = (firstItem as any).cartItemId || firstItem.id;
+
+    if (!cartItemId) {
+      alert(this.lang() === 'ar' ? 'لا يمكن إتمام الطلب: معرف عنصر السلة مفقود' : 'Cannot checkout: cart item ID missing');
+      this.checkingOut.set(false);
+      return;
+    }
+
+    this.orderService.checkout(cartItemId).subscribe({
+      next: (order) => {
+        this.checkingOut.set(false);
+        alert(this.lang() === 'ar'
+          ? `تم إنشاء الطلب بنجاح! رقم الطلب: ${order.orderNumber || order.orderId}`
+          : `Order created successfully! Order #${order.orderNumber || order.orderId}`);
+        // Refresh cart to remove checked-out item
+        this.loadCart();
+      },
+      error: (err) => {
+        console.error('Checkout failed:', err);
+        this.checkingOut.set(false);
+        alert(this.lang() === 'ar' ? 'فشل إتمام الطلب' : 'Checkout failed');
+      }
+    });
+  }
+
   getProductName(item: CartItem): string {
     return this.lang() === 'ar' ? (item.productNameAr || item.productName || '') : (item.productName || '');
   }
 }
+
