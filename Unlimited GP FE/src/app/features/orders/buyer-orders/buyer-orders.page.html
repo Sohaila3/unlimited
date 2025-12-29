@@ -96,7 +96,7 @@
                             {{ lang() === 'ar' ? 'الطلب جاهز للتسليم!' : 'Order is ready for delivery!' }}
                         </div>
                         <div class="buttons">
-                            <button class="btn-primary" (click)="openConfirmDelivery(order)">
+                            <button class="btn-confirm" (click)="openConfirmDelivery(order)">
                                 {{ lang() === 'ar' ? 'تأكيد الاستلام' : 'Confirm Delivery' }}
                             </button>
                             <button class="btn-outline" (click)="openCancelModal(order)">

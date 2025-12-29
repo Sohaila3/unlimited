@@ -51,8 +51,8 @@ export class CartService {
   addToCart(productId: number, quantity: number = 1): Observable<any> {
     // Workaround: Check if item exists to avoid backend 500 (DbUpdateException)
     return this.getCart().pipe(
-      switchMap(cart => {
-        const existing = cart.items?.find(x => x.productId === productId || (x as any).id === productId);
+      switchMap((cart: Cart) => {
+        const existing = cart.items?.find(x => x.productId === productId || x.id === productId);
         if (existing) {
           console.log('Product exists in cart, updating quantity instead of adding.');
           return this.updateItemQuantity(productId, existing.quantity + quantity);
